@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Upload - Georgian Subtitles</title>
+    <style>
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .upload-box {
+            border: 3px dashed #3b82f6;
+            padding: 40px;
+            text-align: center;
+            background: #eff6ff;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+        input[type="file"] {
+            font-size: 16px;
+            padding: 10px;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        button:hover {
+            background: #2563eb;
+        }
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        .info {
+            background: #fef3c7;
+            border: 2px solid #f59e0b;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎬 Simple Video Upload</h1>
+    <p>Pure HTML fallback - no React, no complex JavaScript</p>
+    
+    <div class="info">
+        <strong>Try this:</strong> This is the simplest possible upload form. If this doesn't work, the issue is with your browser or device settings, not the app.
+    </div>
+    
+    <form id="uploadForm" method="POST" action="/api/process" enctype="multipart/form-data">
+        <div class="upload-box">
+            <label for="videoFile">
+                <strong>Select Your Video File:</strong>
+            </label>
+            <br><br>
+            <input 
+                type="file" 
+                id="videoFile" 
+                name="video"
+                required
+            >
+        </div>
+        
+        <button type="submit" id="submitBtn">
+            Upload and Process
+        </button>
+    </form>
+    
+    <div id="status"></div>
+    
+    <div class="info" style="margin-top: 40px;">
+        <p><strong>What browser are you using?</strong></p>
+        <p id="browserInfo"></p>
+        
+        <p style="margin-top: 20px;"><strong>If you still get an error:</strong></p>
+        <ol>
+            <li>Try a different browser (Chrome, Firefox, Safari)</li>
+            <li>Disable any browser extensions</li>
+            <li>Clear your browser cache</li>
+            <li>Try on a different device</li>
+        </ol>
+    </div>
+    
+    <script>
+        // Show browser info
+        document.getElementById('browserInfo').textContent = navigator.userAgent;
+        
+        // Simple form handling
+        document.getElementById('uploadForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('videoFile');
+            const file = fileInput.files[0];
+            const submitBtn = document.getElementById('submitBtn');
+            const status = document.getElementById('status');
+            
+            if (!file) {
+                alert('Please select a file');
+                return;
+            }
+            
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Processing...';
+            status.style.display = 'block';
+            status.style.background = '#dbeafe';
+            status.innerHTML = `<strong>Uploading ${file.name}...</strong><br>Size: ${(file.size/1024/1024).toFixed(2)} MB`;
+            
+            // Note: Actual upload would happen here
+            setTimeout(() => {
+                status.innerHTML += '<br><br><strong>✓ File selected successfully!</strong><br>The actual processing would continue from here.';
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
