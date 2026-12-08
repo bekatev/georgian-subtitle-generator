@@ -196,45 +196,52 @@ export default function Home() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-4">
-                  <label className="flex-1">
-                    <input
-                      id="video-upload"
-                      type="file"
-                      onChange={handleFileChange}
-                      disabled={processing}
-                      style={{ display: 'none' }}
-                    />
-                    <span 
-                      className="flex h-10 w-full items-center justify-center rounded-lg border-2 border-dashed border-input bg-transparent px-4 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
-                      onClick={() => document.getElementById('video-upload')?.click()}
-                    >
-                      {file ? file.name : 'Click to select video file'}
-                    </span>
-                  </label>
-                  <Button
-                    onClick={handleProcess}
-                    disabled={!file || processing}
-                    size="lg"
-                    className="min-w-32"
+              <div className="space-y-4">
+                <div className="flex flex-col gap-3">
+                  <input
+                    id="video-upload"
+                    type="file"
+                    onChange={handleFileChange}
+                    disabled={processing}
+                    style={{ display: 'none' }}
+                  />
+                  
+                  <button
+                    type="button"
+                    onClick={() => document.getElementById('video-upload')?.click()}
+                    disabled={processing}
+                    className="flex h-12 w-full items-center justify-center rounded-lg border-2 border-dashed border-blue-300 bg-blue-50 dark:bg-blue-950 px-4 text-sm font-medium text-blue-700 dark:text-blue-300 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {processing ? (
-                      <>Processing...</>
-                    ) : (
-                      <>
-                        <Upload className="w-4 h-4 mr-2" />
-                        Process
-                      </>
-                    )}
-                  </Button>
+                    <FileVideo className="w-5 h-5 mr-2" />
+                    {file ? `Selected: ${file.name}` : 'Click here to select your video'}
+                  </button>
+                  
+                  {file && (
+                    <div className="flex flex-col gap-2">
+                      <div className="p-3 bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 rounded-lg">
+                        <p className="text-sm text-green-800 dark:text-green-200 font-medium">
+                          ✓ File ready: {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                        </p>
+                      </div>
+                      
+                      <Button
+                        onClick={handleProcess}
+                        disabled={processing}
+                        size="lg"
+                        className="w-full h-12 text-base"
+                      >
+                        {processing ? (
+                          <>Processing... Please wait</>
+                        ) : (
+                          <>
+                            <Upload className="w-5 h-5 mr-2" />
+                            Start Processing Video
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-                
-                {file && !processing && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Selected: {file.name}
-                  </p>
-                )}
               </div>
 
               {file && !processing && (
