@@ -26,26 +26,38 @@ export default function Home() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     try {
-      if (e.target.files && e.target.files[0]) {
-        const selectedFile = e.target.files[0];
-        
-        // Basic validation
-        if (selectedFile.size === 0) {
-          setError('Selected file is empty');
-          return;
-        }
-        
-        if (selectedFile.size > 500 * 1024 * 1024) {
-          setError('File is too large. Maximum size is 500MB');
-          return;
-        }
-        
-        setFile(selectedFile);
-        setError('');
-        setSubtitles([]);
+      console.log('File change event triggered');
+      
+      if (!e.target.files || e.target.files.length === 0) {
+        console.log('No files selected');
+        return;
       }
-    } catch (err) {
-      setError('Error selecting file. Please try again.');
+      
+      const selectedFile = e.target.files[0];
+      console.log('File selected:', {
+        name: selectedFile.name,
+        size: selectedFile.size,
+        type: selectedFile.type
+      });
+      
+      // Basic validation
+      if (selectedFile.size === 0) {
+        setError('Selected file is empty');
+        return;
+      }
+      
+      if (selectedFile.size > 500 * 1024 * 1024) {
+        setError('File is too large. Maximum size is 500MB');
+        return;
+      }
+      
+      setFile(selectedFile);
+      setError('');
+      setSubtitles([]);
+      console.log('File set successfully');
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Error selecting file: ${errorMsg}`);
       console.error('File selection error:', err);
     }
   };
@@ -56,15 +68,26 @@ export default function Home() {
       return;
     }
 
+    console.log('Starting processing for file:', file.name);
     setProcessing(true);
     setProgress(0);
     setError('');
     setStatus('Uploading video...');
 
-    const formData = new FormData();
-    formData.append('video', file);
+    let formData: FormData;
+    try {
+      formData = new FormData();
+      formData.append('video', file);
+      console.log('FormData created successfully');
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error';
+      setError(`Error preparing upload: ${errorMsg}`);
+      setProcessing(false);
+      return;
+    }
 
     try {
+      console.log('Sending request to /api/process');
       const response = await fetch('/api/process', {
         method: 'POST',
         body: formData,
@@ -173,28 +196,45 @@ export default function Home() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-4">
-                <input
-                  type="file"
-                  onChange={handleFileChange}
-                  disabled={processing}
-                  className="flex-1 h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground"
-                />
-                <Button
-                  onClick={handleProcess}
-                  disabled={!file || processing}
-                  size="lg"
-                  className="min-w-32"
-                >
-                  {processing ? (
-                    <>Processing...</>
-                  ) : (
-                    <>
-                      <Upload className="w-4 h-4 mr-2" />
-                      Process
-                    </>
-                  )}
-                </Button>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-4">
+                  <label className="flex-1">
+                    <input
+                      id="video-upload"
+                      type="file"
+                      onChange={handleFileChange}
+                      disabled={processing}
+                      style={{ display: 'none' }}
+                    />
+                    <span 
+                      className="flex h-10 w-full items-center justify-center rounded-lg border-2 border-dashed border-input bg-transparent px-4 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      onClick={() => document.getElementById('video-upload')?.click()}
+                    >
+                      {file ? file.name : 'Click to select video file'}
+                    </span>
+                  </label>
+                  <Button
+                    onClick={handleProcess}
+                    disabled={!file || processing}
+                    size="lg"
+                    className="min-w-32"
+                  >
+                    {processing ? (
+                      <>Processing...</>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        Process
+                      </>
+                    )}
+                  </Button>
+                </div>
+                
+                {file && !processing && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Selected: {file.name}
+                  </p>
+                )}
               </div>
 
               {file && !processing && (
