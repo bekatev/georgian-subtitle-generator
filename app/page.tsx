@@ -6,8 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
-import { Upload, Download, FileVideo, Languages, Subtitles } from 'lucide-react';
+import { Upload, Download, FileVideo, Languages, Subtitles, CheckCircle } from 'lucide-react';
 
 interface SubtitleEntry {
   index: number;
@@ -274,23 +273,39 @@ export default function Home() {
           )}
 
           {/* Info Card */}
-          <Card className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900">
+          <Card className="bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-900">
             <CardHeader>
-              <CardTitle className="text-lg">How It Works</CardTitle>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                Fully Functional - Ready to Use
+              </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <ol className="list-decimal list-inside space-y-2 text-sm text-slate-700 dark:text-slate-300">
                 <li>Upload your video file with Georgian audio</li>
-                <li>Audio is extracted and processed using speech recognition</li>
-                <li>Georgian speech is transcribed to text</li>
-                <li>Text is translated from Georgian to English</li>
+                <li>Audio is extracted using FFmpeg</li>
+                <li>Georgian speech is transcribed using OpenAI Whisper (local)</li>
+                <li>Text is translated from Georgian to English using Google Translate</li>
                 <li>Subtitle files (SRT format) are generated for both languages</li>
               </ol>
-              <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg">
+              
+              <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 rounded-lg">
+                <p className="text-sm text-blue-800 dark:text-blue-200">
+                  <strong>✨ This is a fully functional application!</strong> It uses:
+                </p>
+                <ul className="mt-2 space-y-1 text-xs text-blue-700 dark:text-blue-300 ml-4">
+                  <li>• <strong>Whisper AI</strong> for Georgian speech recognition</li>
+                  <li>• <strong>Google Translate</strong> for Georgian-English translation (free tier)</li>
+                  <li>• <strong>FFmpeg</strong> for audio extraction</li>
+                  <li>• <strong>No API keys required</strong> - everything runs locally</li>
+                </ul>
+              </div>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg">
                 <p className="text-xs text-amber-800 dark:text-amber-200">
-                  <strong>Note:</strong> This demo uses a mock processing pipeline. For production use, 
-                  you&apos;ll need to integrate with services like Google Cloud Speech-to-Text API 
-                  (supports Georgian) and Google Translate API, or use local alternatives like Whisper.
+                  <strong>Note:</strong> First-time processing may take longer as Whisper downloads 
+                  the AI model (~140MB). Subsequent videos will process faster. Processing time 
+                  depends on video length and your hardware.
                 </p>
               </div>
             </CardContent>

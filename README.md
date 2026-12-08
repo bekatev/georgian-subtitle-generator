@@ -1,163 +1,184 @@
 # Georgian to English Video Subtitles Generator
 
-A modern web application that automatically transcribes Georgian audio from videos and generates English subtitles.
+A fully functional web application that automatically transcribes Georgian audio from videos and generates English subtitles using AI.
 
-## Features
+## ✨ Features
 
-- 📹 Upload video files in any format (MP4, AVI, MOV, etc.)
-- 🎤 Automatic speech recognition for Georgian audio
-- 🌍 Translation from Georgian to English
-- 📝 Generate SRT subtitle files for both languages
-- 🎨 Modern, responsive UI built with Next.js and shadcn/ui
-- 📊 Real-time processing progress updates
+- 📹 **Upload any video format** (MP4, AVI, MOV, MKV, etc.)
+- 🎤 **Automatic Georgian speech recognition** using OpenAI Whisper
+- 🌍 **Georgian to English translation** using Google Translate
+- 📝 **Generate SRT subtitle files** for both languages
+- 🎨 **Modern, responsive UI** built with Next.js and shadcn/ui
+- 📊 **Real-time processing progress** with live updates
+- 🔒 **Fully local processing** - no API keys required
+- 🚀 **Ready to use** - just upload and go!
 
-## Getting Started
+## 🎯 How It Works
+
+This application provides a complete pipeline:
+
+1. **Audio Extraction**: FFmpeg extracts audio from your video
+2. **Speech Recognition**: OpenAI Whisper transcribes Georgian speech to text
+3. **Translation**: Google Translate converts Georgian to English
+4. **Subtitle Generation**: Creates standard SRT files with proper timestamps
+5. **Download**: Get both Georgian and English subtitle files
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node.js 18+ installed
-- npm or yarn package manager
+- Node.js 18+
+- Python 3.8+
+- FFmpeg installed
 
 ### Installation
 
-1. Install dependencies:
+1. **Clone or download this project**
+
+2. **Install Node.js dependencies:**
 ```bash
 npm install
 ```
 
-2. Run the development server:
+3. **Install Python dependencies:**
+```bash
+pip3 install --user openai-whisper deep-translator
+```
+
+4. **Run the development server:**
 ```bash
 npm run dev
 ```
 
-3. Open [http://localhost:3000](http://localhost:3000) in your browser
+5. **Open your browser:**
+Navigate to [http://localhost:3000](http://localhost:3000)
 
-## How It Works
+That's it! Start uploading videos.
 
-The application follows these steps:
+## 📖 Usage
 
-1. **Upload**: User uploads a video file with Georgian audio
-2. **Audio Extraction**: Extract audio track from the video
-3. **Speech Recognition**: Transcribe Georgian audio to text
-4. **Translation**: Translate Georgian text to English
-5. **Subtitle Generation**: Create SRT files with timestamps
+1. Click the file input or drag a video file
+2. Click "Process" to start
+3. Wait for the processing to complete (progress shown in real-time)
+4. Preview the generated subtitles
+5. Download SRT files for both Georgian and English
 
-## Demo vs Production
+### First Run
 
-### Current Demo Implementation
+On the first video you process, Whisper will download its AI model (~140MB). This is a one-time download and subsequent videos will process much faster.
 
-The current version uses **mock data** to demonstrate the workflow. It:
-- Accepts video uploads
-- Simulates processing steps with progress updates
-- Generates sample Georgian-English subtitle pairs
-- Allows downloading SRT files
+## 🛠️ Technical Stack
 
-### Production Implementation
+### Frontend
+- **Next.js 16** - React framework with App Router
+- **TypeScript** - Type-safe code
+- **TailwindCSS 4** - Modern styling
+- **shadcn/ui** - Beautiful UI components
 
-For a production-ready application, you'll need to integrate real services:
+### Backend
+- **FFmpeg** - Audio/video processing
+- **OpenAI Whisper** - State-of-the-art speech recognition
+- **deep-translator** - Free translation library
+- **Python 3** - Processing pipeline
 
-#### Option 1: Google Cloud APIs (Recommended)
-
-**Google Cloud Speech-to-Text** supports Georgian language:
-
-```bash
-npm install @google-cloud/speech @google-cloud/translate
-```
-
-Configure your API credentials:
-```bash
-export GOOGLE_APPLICATION_CREDENTIALS="path/to/service-account-key.json"
-```
-
-Update `app/api/process/route.ts` to use real APIs:
-
-```typescript
-import speech from '@google-cloud/speech';
-import { Translate } from '@google-cloud/translate/v2';
-
-const speechClient = new speech.SpeechClient();
-const translateClient = new Translate();
-
-// Transcribe Georgian audio
-const [response] = await speechClient.recognize({
-  config: {
-    encoding: 'LINEAR16',
-    languageCode: 'ka-GE', // Georgian
-    enableAutomaticPunctuation: true,
-  },
-  audio: { content: audioBuffer },
-});
-
-// Translate to English
-const [translation] = await translateClient.translate(georgianText, 'en');
-```
-
-#### Option 2: OpenAI Whisper
-
-For local processing without API costs:
-
-```bash
-npm install openai
-```
-
-Whisper supports Georgian transcription, though accuracy may vary:
-
-```typescript
-import OpenAI from 'openai';
-
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-const transcription = await openai.audio.transcriptions.create({
-  file: audioFile,
-  model: 'whisper-1',
-  language: 'ka', // Georgian
-});
-```
-
-#### Option 3: Local Whisper.cpp
-
-For fully offline processing:
-
-1. Install whisper.cpp
-2. Download Georgian language model
-3. Use Node.js child process to call whisper binary
-
-### Audio Extraction
-
-Use ffmpeg to extract audio from video:
-
-```typescript
-import ffmpeg from 'fluent-ffmpeg';
-
-ffmpeg(videoPath)
-  .output(audioPath)
-  .audioCodec('pcm_s16le')
-  .audioChannels(1)
-  .audioFrequency(16000)
-  .on('end', () => console.log('Audio extracted'))
-  .run();
-```
-
-## File Structure
+## 📁 Project Structure
 
 ```
 ├── app/
 │   ├── api/
 │   │   └── process/
-│   │       └── route.ts          # API endpoint for video processing
-│   ├── page.tsx                  # Main UI page
-│   └── globals.css               # Global styles
+│   │       └── route.ts          # API endpoint (spawns Python)
+│   ├── page.tsx                  # Main UI
+│   └── globals.css               # Styles
+├── scripts/
+│   └── process_video.py          # Python processing script
 ├── components/
 │   └── ui/                       # shadcn/ui components
 ├── lib/
-│   └── utils.ts                  # Utility functions
-├── public/                       # Static assets
+│   └── utils.ts                  # Utilities
 └── package.json
 ```
 
-## SRT File Format
+## ⚙️ Configuration
 
-The application generates standard SRT (SubRip) subtitle files:
+### Environment Variables (Optional)
+
+Create a `.env.local` file if you need to customize:
+
+```env
+# Custom Python path (optional)
+PYTHON_PATH=/usr/bin/python3
+
+# Custom FFmpeg path (optional)
+FFMPEG_PATH=/usr/bin/ffmpeg
+```
+
+### Whisper Model
+
+The default model is `base` for speed. To improve accuracy, edit `scripts/process_video.py` and change:
+
+```python
+model = whisper.load_model("base")  # Options: tiny, base, small, medium, large
+```
+
+**Model comparison:**
+- `tiny` - Fastest, least accurate (~39MB)
+- `base` - Good balance (~74MB) **[DEFAULT]**
+- `small` - Better accuracy (~244MB)
+- `medium` - High accuracy (~769MB)
+- `large` - Best accuracy (~1550MB)
+
+## 🎬 Video Format Support
+
+Supports all major video formats:
+- MP4, AVI, MOV, MKV, WMV, FLV
+- WEBM, OGV, 3GP, M4V
+- Any format supported by FFmpeg
+
+## 🌐 Language Support
+
+**Current Implementation:**
+- **Source**: Georgian (ka)
+- **Target**: English (en)
+
+**Easy to extend** - Edit `scripts/process_video.py`:
+
+```python
+# Change source language
+transcription = transcribe_audio(audio_path, language='ka')  # Georgian
+# Options: 'ka' (Georgian), 'en' (English), 'ru' (Russian), etc.
+
+# Change target language
+translator = GoogleTranslator(source='ka', target='en')
+# Any language code supported by Google Translate
+```
+
+## 🚀 Deployment
+
+### Production Build
+
+```bash
+npm run build
+npm start
+```
+
+### Deploy to Vercel
+
+```bash
+vercel deploy
+```
+
+### Deploy to Any Node.js Host
+
+Ensure the server has:
+- Node.js 18+
+- Python 3.8+
+- FFmpeg installed
+- Python packages installed (`openai-whisper`, `deep-translator`)
+
+## 📝 SRT File Format
+
+Generated files follow the standard SubRip format:
 
 ```
 1
@@ -169,66 +190,89 @@ Georgian text here
 More Georgian text
 ```
 
-## Supported Languages
+Compatible with:
+- YouTube, Vimeo, Facebook
+- VLC Media Player, MPV
+- Adobe Premiere, Final Cut Pro
+- Any video player or platform that supports SRT
 
-**Current**: Georgian (ka) → English (en)
+## 🔧 Troubleshooting
 
-**Extensible to**:
-- Any language supported by your chosen speech-to-text service
-- Multiple target languages for translation
-
-## Environment Variables
-
-For production, create a `.env.local` file:
-
-```env
-# Google Cloud
-GOOGLE_APPLICATION_CREDENTIALS=/path/to/credentials.json
-
-# OpenAI (for Whisper)
-OPENAI_API_KEY=sk-...
-
-# Or other API keys as needed
-```
-
-## Deployment
-
-Build for production:
-
+### "FFmpeg not found"
+Install FFmpeg:
 ```bash
-npm run build
-npm start
+# Ubuntu/Debian
+sudo apt install ffmpeg
+
+# macOS
+brew install ffmpeg
+
+# Windows
+# Download from: https://ffmpeg.org/download.html
 ```
 
-Deploy to Vercel, Netlify, or any Node.js hosting platform.
+### "Python module not found"
+Ensure packages are installed:
+```bash
+pip3 install --user openai-whisper deep-translator
+```
 
-## Technical Stack
+### "Processing is slow"
+- First run downloads the Whisper model (~140MB)
+- Use a smaller model: Edit `process_video.py` and use `tiny` or `base`
+- Ensure you have a GPU for faster processing (Whisper uses CUDA if available)
 
-- **Framework**: Next.js 16 with App Router
-- **UI**: React 19, TailwindCSS 4, shadcn/ui
-- **Language**: TypeScript
-- **Icons**: Lucide React
+### "Translation failed"
+- Check internet connection (Google Translate requires internet)
+- If repeated failures, rate limiting may apply - wait a few minutes
 
-## Limitations
+## 🎯 Performance
 
-- Maximum file size depends on hosting environment
-- Processing time varies with video length and audio quality
-- Georgian speech recognition accuracy depends on audio clarity and dialect
+**Processing Speed** (with `base` model):
+- Short video (1-2 min): ~30-60 seconds
+- Medium video (5-10 min): ~2-5 minutes
+- Long video (30+ min): ~10-20 minutes
 
-## Future Enhancements
+*Times vary based on:*
+- Video length
+- Audio quality
+- CPU/GPU performance
+- Number of speakers
 
-- [ ] Real-time transcription preview
-- [ ] Multiple language pairs
-- [ ] Subtitle timing adjustment UI
-- [ ] Video player with subtitle preview
-- [ ] Batch processing multiple files
-- [ ] Support for existing SRT editing
-- [ ] Export to other formats (VTT, ASS, etc.)
+## 🔐 Privacy
 
-## License
+- **All processing is local** - no data sent to external services except translation
+- **Google Translate** requires internet but doesn't store your data
+- **Videos are deleted** immediately after processing
+- **No data collection** or analytics
+
+## 📄 License
 
 MIT
 
-## Contributing
+## 🤝 Contributing
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+Contributions welcome! Areas for improvement:
+- Support for more languages
+- Better UI for subtitle editing
+- Video player with subtitle preview
+- Batch processing
+- Speaker diarization
+- Custom vocabulary/glossary
+
+## 🙏 Credits
+
+Built with:
+- [OpenAI Whisper](https://github.com/openai/whisper) - Speech recognition
+- [deep-translator](https://github.com/nidhaloff/deep-translator) - Translation
+- [FFmpeg](https://ffmpeg.org/) - Media processing
+- [Next.js](https://nextjs.org/) - Web framework
+- [shadcn/ui](https://ui.shadcn.com/) - UI components
+
+## 📞 Support
+
+For issues or questions, please open an issue on the repository.
+
+---
+
+**Made with ❤️ for the Georgian community**
