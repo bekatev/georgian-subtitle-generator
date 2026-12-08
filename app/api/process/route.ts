@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { spawn } from 'child_process';
-import { writeFile, unlink, mkdir } from 'fs/promises';
+import { writeFile, unlink, mkdir, chmod } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
 import os from 'os';
@@ -15,11 +15,48 @@ interface SubtitleEntry {
 }
 
 const MAX_FILE_SIZE = 500 * 1024 * 1024; // 500MB limit
+const MAX_CONCURRENT_PROCESSING = 3; // Maximum concurrent video processing
+const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
+const MAX_REQUESTS_PER_WINDOW = 5; // Max 5 requests per minute per IP
+
 const ALLOWED_VIDEO_TYPES = [
   'video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-msvideo',
   'video/x-matroska', 'video/webm', 'video/ogg', 'video/3gpp',
   'application/octet-stream' // Some browsers send this for video files
 ];
+
+// Simple in-memory rate limiter and concurrency tracker
+const rateLimiter = new Map<string, { count: number; resetTime: number }>();
+let activeProcessing = 0;
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const record = rateLimiter.get(ip);
+  
+  if (!record || now > record.resetTime) {
+    rateLimiter.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW });
+    return true;
+  }
+  
+  if (record.count >= MAX_REQUESTS_PER_WINDOW) {
+    return false;
+  }
+  
+  record.count++;
+  return true;
+}
+
+function cleanupRateLimiter() {
+  const now = Date.now();
+  for (const [ip, record] of rateLimiter.entries()) {
+    if (now > record.resetTime) {
+      rateLimiter.delete(ip);
+    }
+  }
+}
+
+// Cleanup rate limiter every minute
+setInterval(cleanupRateLimiter, 60000);
 
 async function sendSSE(encoder: TextEncoder, controller: ReadableStreamDefaultController, data: object) {
   const message = `data: ${JSON.stringify(data)}\n\n`;
@@ -30,6 +67,24 @@ export async function POST(request: NextRequest) {
   const encoder = new TextEncoder();
   
   try {
+    // Get client IP for rate limiting
+    const forwarded = request.headers.get('x-forwarded-for');
+    const ip = forwarded ? forwarded.split(',')[0] : 'unknown';
+    
+    // Check rate limit
+    if (!checkRateLimit(ip)) {
+      return Response.json({ 
+        error: 'Rate limit exceeded. Please wait a minute and try again.' 
+      }, { status: 429 });
+    }
+    
+    // Check concurrency limit
+    if (activeProcessing >= MAX_CONCURRENT_PROCESSING) {
+      return Response.json({ 
+        error: 'Server is busy processing other videos. Please try again in a moment.' 
+      }, { status: 503 });
+    }
+
     const contentLength = request.headers.get('content-length');
     if (contentLength && parseInt(contentLength) > MAX_FILE_SIZE) {
       return Response.json({ error: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB` }, { status: 413 });
@@ -61,6 +116,9 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
+    // Increment active processing counter
+    activeProcessing++;
+
     // Create a streaming response
     const stream = new ReadableStream({
       async start(controller) {
@@ -71,10 +129,10 @@ export async function POST(request: NextRequest) {
           const bytes = await file.arrayBuffer();
           const buffer = Buffer.from(bytes);
           
-          // Create secure temp directory
+          // Create secure temp directory with restricted permissions
           const tempDir = join(os.tmpdir(), 'subtitle-processor');
           if (!existsSync(tempDir)) {
-            await mkdir(tempDir, { recursive: true });
+            await mkdir(tempDir, { recursive: true, mode: 0o700 }); // Owner only
           }
           
           // Create temp file with random secure name
@@ -83,7 +141,7 @@ export async function POST(request: NextRequest) {
           const safeExt = ext.replace(/[^a-z0-9]/g, '').substring(0, 10);
           tempVideoPath = join(tempDir, `video-${randomId}.${safeExt}`);
           
-          await writeFile(tempVideoPath, buffer);
+          await writeFile(tempVideoPath, buffer, { mode: 0o600 }); // Owner read/write only
           
           await sendSSE(encoder, controller, { 
             status: 'Video uploaded, starting processing...', 
@@ -94,10 +152,15 @@ export async function POST(request: NextRequest) {
           const pythonScript = join(process.cwd(), 'scripts', 'process_video.py');
           const pythonPath = process.env.PYTHON_PATH || 'python3';
           
+          // Build PATH without hardcoded developer directory
+          const systemPath = process.env.PATH || '/usr/local/bin:/usr/bin:/bin';
+          const localBinPath = '/home/ubuntu/.local/bin';
+          const finalPath = existsSync(localBinPath) ? `${systemPath}:${localBinPath}` : systemPath;
+          
           const pythonProcess = spawn(pythonPath, [pythonScript, tempVideoPath], {
             env: {
               ...process.env,
-              PATH: `${process.env.PATH || ''}:/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin`,
+              PATH: finalPath,
               PYTHONUNBUFFERED: '1'
             }
           });
@@ -163,6 +226,9 @@ export async function POST(request: NextRequest) {
           });
           controller.close();
         } finally {
+          // Decrement active processing counter
+          activeProcessing = Math.max(0, activeProcessing - 1);
+          
           // Cleanup temporary file
           if (tempVideoPath) {
             try {
@@ -184,6 +250,9 @@ export async function POST(request: NextRequest) {
     });
     
   } catch (error) {
+    // Make sure to decrement counter on error
+    activeProcessing = Math.max(0, activeProcessing - 1);
+    
     console.error('Request handling error:', error);
     return Response.json(
       { error: error instanceof Error ? error.message : 'Failed to process video' },
