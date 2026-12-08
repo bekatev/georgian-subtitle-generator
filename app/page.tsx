@@ -1,0 +1,302 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Upload, Download, FileVideo, Languages, Subtitles } from 'lucide-react';
+
+interface SubtitleEntry {
+  index: number;
+  startTime: string;
+  endTime: string;
+  georgian: string;
+  english: string;
+}
+
+export default function Home() {
+  const [file, setFile] = useState<File | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState('');
+  const [subtitles, setSubtitles] = useState<SubtitleEntry[]>([]);
+  const [error, setError] = useState('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setFile(e.target.files[0]);
+      setError('');
+      setSubtitles([]);
+    }
+  };
+
+  const handleProcess = async () => {
+    if (!file) {
+      setError('Please select a video file first');
+      return;
+    }
+
+    setProcessing(true);
+    setProgress(0);
+    setError('');
+    setStatus('Uploading video...');
+
+    const formData = new FormData();
+    formData.append('video', file);
+
+    try {
+      const response = await fetch('/api/process', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Processing failed');
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+
+      if (!reader) {
+        throw new Error('No response stream available');
+      }
+
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              
+              if (data.progress !== undefined) {
+                setProgress(data.progress);
+              }
+              if (data.status) {
+                setStatus(data.status);
+              }
+              if (data.subtitles) {
+                setSubtitles(data.subtitles);
+              }
+              if (data.error) {
+                setError(data.error);
+              }
+            } catch (e) {
+              console.error('Failed to parse SSE data:', e);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setProcessing(false);
+      setStatus('');
+    }
+  };
+
+  const downloadSRT = (language: 'georgian' | 'english') => {
+    if (subtitles.length === 0) return;
+
+    const srtContent = subtitles.map(sub => {
+      const text = language === 'georgian' ? sub.georgian : sub.english;
+      return `${sub.index}\n${sub.startTime} --> ${sub.endTime}\n${text}\n`;
+    }).join('\n');
+
+    const blob = new Blob([srtContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `subtitles_${language}.srt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      <div className="container mx-auto px-4 py-12">
+        <div className="max-w-4xl mx-auto space-y-8">
+          {/* Header */}
+          <div className="text-center space-y-4">
+            <div className="flex items-center justify-center gap-3">
+              <div className="p-3 bg-blue-600 rounded-xl">
+                <Subtitles className="w-8 h-8 text-white" />
+              </div>
+              <h1 className="text-4xl font-bold text-slate-900 dark:text-slate-50">
+                Georgian to English Subtitles
+              </h1>
+            </div>
+            <p className="text-lg text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">
+              Automatically transcribe Georgian audio and generate English subtitles for your videos
+            </p>
+          </div>
+
+          {/* Upload Card */}
+          <Card className="border-2 border-dashed">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <FileVideo className="w-5 h-5" />
+                Upload Video
+              </CardTitle>
+              <CardDescription>
+                Select a video file with Georgian audio (MP4, AVI, MOV, etc.)
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-4">
+                <Input
+                  type="file"
+                  accept="video/*"
+                  onChange={handleFileChange}
+                  disabled={processing}
+                  className="flex-1"
+                />
+                <Button
+                  onClick={handleProcess}
+                  disabled={!file || processing}
+                  size="lg"
+                  className="min-w-32"
+                >
+                  {processing ? (
+                    <>Processing...</>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4 mr-2" />
+                      Process
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {file && !processing && (
+                <div className="p-3 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    <strong>Selected:</strong> {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+                  </p>
+                </div>
+              )}
+
+              {processing && (
+                <div className="space-y-3">
+                  <Progress value={progress} className="h-2" />
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">{status}</span>
+                    <Badge variant="secondary">{progress}%</Badge>
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                  <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Subtitles Preview */}
+          {subtitles.length > 0 && (
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Languages className="w-5 h-5" />
+                      Generated Subtitles
+                    </CardTitle>
+                    <CardDescription>
+                      {subtitles.length} subtitle entries generated
+                    </CardDescription>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => downloadSRT('georgian')}
+                      variant="outline"
+                      size="sm"
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      Georgian SRT
+                    </Button>
+                    <Button
+                      onClick={() => downloadSRT('english')}
+                      size="sm"
+                    >
+                      <Download className="w-4 h-4 mr-2" />
+                      English SRT
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="max-h-96 overflow-y-auto space-y-4">
+                  {subtitles.slice(0, 10).map((sub) => (
+                    <div
+                      key={sub.index}
+                      className="p-4 bg-slate-50 dark:bg-slate-800 rounded-lg space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline">#{sub.index}</Badge>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {sub.startTime} → {sub.endTime}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                          🇬🇪 {sub.georgian}
+                        </p>
+                        <p className="text-sm text-slate-600 dark:text-slate-400">
+                          🇬🇧 {sub.english}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                  {subtitles.length > 10 && (
+                    <p className="text-center text-sm text-slate-500 dark:text-slate-400">
+                      Showing first 10 of {subtitles.length} entries. Download SRT files to see all.
+                    </p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Info Card */}
+          <Card className="bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900">
+            <CardHeader>
+              <CardTitle className="text-lg">How It Works</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ol className="list-decimal list-inside space-y-2 text-sm text-slate-700 dark:text-slate-300">
+                <li>Upload your video file with Georgian audio</li>
+                <li>Audio is extracted and processed using speech recognition</li>
+                <li>Georgian speech is transcribed to text</li>
+                <li>Text is translated from Georgian to English</li>
+                <li>Subtitle files (SRT format) are generated for both languages</li>
+              </ol>
+              <div className="mt-4 p-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg">
+                <p className="text-xs text-amber-800 dark:text-amber-200">
+                  <strong>Note:</strong> This demo uses a mock processing pipeline. For production use, 
+                  you&apos;ll need to integrate with services like Google Cloud Speech-to-Text API 
+                  (supports Georgian) and Google Translate API, or use local alternatives like Whisper.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
