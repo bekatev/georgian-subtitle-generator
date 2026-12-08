@@ -25,10 +25,28 @@ export default function Home() {
   const [error, setError] = useState('');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-      setError('');
-      setSubtitles([]);
+    try {
+      if (e.target.files && e.target.files[0]) {
+        const selectedFile = e.target.files[0];
+        
+        // Basic validation
+        if (selectedFile.size === 0) {
+          setError('Selected file is empty');
+          return;
+        }
+        
+        if (selectedFile.size > 500 * 1024 * 1024) {
+          setError('File is too large. Maximum size is 500MB');
+          return;
+        }
+        
+        setFile(selectedFile);
+        setError('');
+        setSubtitles([]);
+      }
+    } catch (err) {
+      setError('Error selecting file. Please try again.');
+      console.error('File selection error:', err);
     }
   };
 
@@ -158,7 +176,7 @@ export default function Home() {
               <div className="flex items-center gap-4">
                 <Input
                   type="file"
-                  accept="video/*"
+                  accept="video/mp4,video/avi,video/mov,video/mkv,video/webm,video/mpeg,video/quicktime,video/*,.mp4,.avi,.mov,.mkv,.webm,.mpeg,.mpg"
                   onChange={handleFileChange}
                   disabled={processing}
                   className="flex-1"
