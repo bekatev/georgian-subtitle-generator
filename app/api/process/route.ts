@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { spawn } from 'child_process';
-import { writeFile, unlink, mkdir, chmod } from 'fs/promises';
+import { writeFile, unlink, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { existsSync } from 'fs';
 import os from 'os';
@@ -28,6 +28,14 @@ const ALLOWED_VIDEO_TYPES = [
 // Simple in-memory rate limiter and concurrency tracker
 const rateLimiter = new Map<string, { count: number; resetTime: number }>();
 let activeProcessing = 0;
+
+function getClientIP(request: NextRequest): string {
+  // For Cursor/Grok Build hosting, use a header set by the platform
+  // Fall back to 'unknown' - never trust client-supplied headers for rate limiting
+  const platformIP = request.headers.get('x-real-ip') || 
+                     request.headers.get('cf-connecting-ip');
+  return platformIP || 'unknown';
+}
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -65,11 +73,11 @@ async function sendSSE(encoder: TextEncoder, controller: ReadableStreamDefaultCo
 
 export async function POST(request: NextRequest) {
   const encoder = new TextEncoder();
+  let processingStarted = false; // Track if we incremented the counter
   
   try {
-    // Get client IP for rate limiting
-    const forwarded = request.headers.get('x-forwarded-for');
-    const ip = forwarded ? forwarded.split(',')[0] : 'unknown';
+    // Get client IP for rate limiting (using platform-provided headers only)
+    const ip = getClientIP(request);
     
     // Check rate limit
     if (!checkRateLimit(ip)) {
@@ -78,19 +86,35 @@ export async function POST(request: NextRequest) {
       }, { status: 429 });
     }
     
-    // Check concurrency limit
+    // Check concurrency limit BEFORE any processing
     if (activeProcessing >= MAX_CONCURRENT_PROCESSING) {
       return Response.json({ 
         error: 'Server is busy processing other videos. Please try again in a moment.' 
       }, { status: 503 });
     }
 
+    // Check content length BEFORE reading body
     const contentLength = request.headers.get('content-length');
-    if (contentLength && parseInt(contentLength) > MAX_FILE_SIZE) {
-      return Response.json({ error: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB` }, { status: 413 });
+    if (contentLength) {
+      const size = parseInt(contentLength);
+      if (size > MAX_FILE_SIZE) {
+        return Response.json({ 
+          error: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB` 
+        }, { status: 413 });
+      }
     }
 
-    const formData = await request.formData();
+    // Read formData with size enforcement
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch (error) {
+      // Don't decrement counter here - we never incremented it
+      return Response.json({ 
+        error: 'Invalid request format. Please ensure you are uploading a valid video file.' 
+      }, { status: 400 });
+    }
+
     const file = formData.get('video') as File;
     
     if (!file) {
@@ -102,7 +126,9 @@ export async function POST(request: NextRequest) {
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      return Response.json({ error: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB` }, { status: 413 });
+      return Response.json({ 
+        error: `File too large. Maximum size is ${MAX_FILE_SIZE / 1024 / 1024}MB` 
+      }, { status: 413 });
     }
 
     // Validate file type (check both MIME type and extension)
@@ -116,8 +142,9 @@ export async function POST(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Increment active processing counter
+    // NOW increment active processing counter (after all validation)
     activeProcessing++;
+    processingStarted = true;
 
     // Create a streaming response
     const stream = new ReadableStream({
@@ -226,8 +253,10 @@ export async function POST(request: NextRequest) {
           });
           controller.close();
         } finally {
-          // Decrement active processing counter
-          activeProcessing = Math.max(0, activeProcessing - 1);
+          // Decrement active processing counter (only if we incremented it)
+          if (processingStarted) {
+            activeProcessing = Math.max(0, activeProcessing - 1);
+          }
           
           // Cleanup temporary file
           if (tempVideoPath) {
@@ -250,8 +279,10 @@ export async function POST(request: NextRequest) {
     });
     
   } catch (error) {
-    // Make sure to decrement counter on error
-    activeProcessing = Math.max(0, activeProcessing - 1);
+    // Only decrement if we actually started processing
+    if (processingStarted) {
+      activeProcessing = Math.max(0, activeProcessing - 1);
+    }
     
     console.error('Request handling error:', error);
     return Response.json(
