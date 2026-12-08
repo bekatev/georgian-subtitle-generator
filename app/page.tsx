@@ -174,12 +174,11 @@ export default function Home() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center gap-4">
-                <Input
+                <input
                   type="file"
-                  accept="video/mp4,video/avi,video/mov,video/mkv,video/webm,video/mpeg,video/quicktime,video/*,.mp4,.avi,.mov,.mkv,.webm,.mpeg,.mpg"
                   onChange={handleFileChange}
                   disabled={processing}
-                  className="flex-1"
+                  className="flex-1 h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground"
                 />
                 <Button
                   onClick={handleProcess}
